@@ -8,13 +8,3 @@ order_items - пропусков нет
 order_payments - пропусков нет
 reviews - review_comment_title (87656), review_comment_message (58247)
 products - product_category_name (610)
-
-## Retention
-
-![Retention по когортам](images/retention.png)
-
-![Heatmap](images/retention_heatmap.png)
-
-![Категории без повторной покупки](images/unlucky_orders.png)
-![Категории с повторной покупкой](images/lucky_orders.png)
-![Среднее время](images/avg_time.png)
