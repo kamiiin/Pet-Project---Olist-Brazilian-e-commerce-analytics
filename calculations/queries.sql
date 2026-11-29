@@ -98,12 +98,20 @@ select product_category_name_english as category, count(*) as amount from lucky_
 group by product_category_name_english
 order by amount desc
 
---name: category_rankage
-select product_category_name_english, count(*) as amount from products p
-join order_items oi on oi.product_id=p.product_id
-left join product_category_name_translation pcnt on pcnt.product_category_name =p.product_category_name 
+-- name: category_rankage
+with first_order as(select customer_unique_id, customer_id, order_purchase_timestamp from (
+select customer_unique_id, c.customer_id, order_purchase_timestamp, row_number() over(partition by customer_unique_id order by order_purchase_timestamp) as order_rank from orders o
+join customers c on c.customer_id=o.customer_id
+where order_status='delivered')
+where order_rank=1
+and order_purchase_timestamp + interval '30 days'<=date '2018-10-17')
+select product_category_name_english as category, count(*) as amount from first_order fo
+join orders o on o.customer_id=fo.customer_id
+join order_items oi on oi.order_id=o.order_id
+join products p on p.product_id=oi.product_id
+left join product_category_name_translation pcnt on pcnt.product_category_name =p.product_category_name
 group by product_category_name_english
-order by count(*) desc
+order by amount desc
 
 -- name: unlucky_sellers
 with first_order as(select customer_unique_id, customer_id, order_purchase_timestamp, date_trunc('month',order_purchase_timestamp)::date as cohort from (
