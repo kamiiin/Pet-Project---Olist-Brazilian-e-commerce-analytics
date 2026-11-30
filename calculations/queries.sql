@@ -51,6 +51,22 @@ and b.order_purchase_timestamp<=a.order_purchase_timestamp+interval '30 days')
 group by cohort
 order by cohort
 
+-- name: avg_time_without_same_day
+with dated as (select c.customer_unique_id, order_purchase_timestamp::date, date_trunc('month',o.order_purchase_timestamp)::date as cohort, row_number() over(partition by customer_unique_id
+order by order_purchase_timestamp) as num from orders o
+join customers c on c.customer_id =o.customer_id
+where customer_unique_id in (select customer_unique_id from customers
+group by customer_unique_id
+having count(customer_id)>1)
+order by c.customer_unique_id, num)
+select cohort, round(avg(diff),2) as diff from (select a.customer_unique_id, a.cohort, b.order_purchase_timestamp-a.order_purchase_timestamp as diff from dated a
+join dated b on a.customer_unique_id =b.customer_unique_id and b.num=a.num+1
+where a.num=1
+and b.order_purchase_timestamp::date>a.order_purchase_timestamp::date
+and b.order_purchase_timestamp<=a.order_purchase_timestamp+interval '30 days')
+group by cohort
+order by cohort
+
 -- name: retention_windows
 with delivered as (select * from orders
 where order_status = 'delivered'),
@@ -61,7 +77,7 @@ where order_rank=1),
 retention as (select cohort, count(*)::numeric as returned from first_order fo
 where customer_unique_id in (select customer_unique_id from delivered d
 join customers c on c.customer_id=d.customer_id
-where d.order_purchase_timestamp> fo.order_purchase_timestamp
+where d.order_purchase_timestamp::date> fo.order_purchase_timestamp::date
 and d.order_purchase_timestamp<=fo.order_purchase_timestamp+interval '%s days')
 group by cohort),
 total_count as (select cohort, count(*)::numeric as orders_count from first_order
