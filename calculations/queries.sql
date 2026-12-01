@@ -111,7 +111,33 @@ select product_category_name_english as category, count(*) as amount from unluck
 group by product_category_name_english
 order by amount desc
 
--- name: lucky_categories
+-- name: orders_with_same_cat_same_day
+with first_order as(select customer_unique_id, t.order_purchase_timestamp, product_category_name_english from(
+select customer_unique_id, c.customer_id, order_purchase_timestamp, row_number() over(partition by customer_unique_id order by order_purchase_timestamp, order_id) as order_rank from orders o
+join customers c on c.customer_id=o.customer_id
+where order_status='delivered') t
+join orders o on o.customer_id =t.customer_id 
+join order_items oi on oi.order_id=o.order_id
+join products p on p.product_id=oi.product_id 
+left join product_category_name_translation pcnt on pcnt.product_category_name =p.product_category_name 
+where order_rank=1
+and t.order_purchase_timestamp + interval '30 days'<=date '2018-10-17'),
+second_order as (select customer_unique_id, t.order_purchase_timestamp, product_category_name_english from (
+select customer_unique_id, c.customer_id, order_purchase_timestamp, row_number() over(partition by customer_unique_id order by order_purchase_timestamp, order_id) as order_rank from orders o
+join customers c on c.customer_id=o.customer_id
+where order_status='delivered') t
+join orders o on o.customer_id =t.customer_id 
+join order_items oi on oi.order_id=o.order_id
+join products p on p.product_id=oi.product_id 
+left join product_category_name_translation pcnt on pcnt.product_category_name =p.product_category_name 
+where order_rank=2)
+select fo.product_category_name_english, count(*) as num from first_order  fo
+join second_order s_o on s_o.customer_unique_id=fo.customer_unique_id and fo.order_purchase_timestamp::date =s_o.order_purchase_timestamp::date
+where fo.product_category_name_english=s_o.product_category_name_english
+group by fo.product_category_name_english
+order by count(*) desc
+
+-- name: lucky_categories_same_day
 with first_order as(select customer_unique_id, customer_id, order_purchase_timestamp, date_trunc('month',order_purchase_timestamp)::date as cohort from (
 select customer_unique_id, c.customer_id, order_purchase_timestamp, row_number() over(partition by customer_unique_id order by order_purchase_timestamp) as order_rank from orders o
 join customers c on c.customer_id=o.customer_id
@@ -121,8 +147,31 @@ and order_purchase_timestamp + interval '30 days'<=date '2018-10-17'),
 reterned as(select fo.customer_unique_id, order_purchase_timestamp, fo.customer_id  from first_order fo
 where customer_unique_id in (select customer_unique_id from orders o
 join customers c on c.customer_id=o.customer_id
-where o.order_purchase_timestamp> fo.order_purchase_timestamp
+where o.order_purchase_timestamp>fo.order_purchase_timestamp
+and o.order_purchase_timestamp::date=fo.order_purchase_timestamp::date
+and order_status='delivered')),
+lucky_orders as (select re.customer_unique_id, product_category_name_english, o.order_purchase_timestamp from reterned re
+join orders o on o.customer_id=re.customer_id
+join order_items oi on oi.order_id=o.order_id
+join products p on p.product_id=oi.product_id
+left join product_category_name_translation pcnt on pcnt.product_category_name =p.product_category_name )
+select product_category_name_english as category, count(*) as amount from lucky_orders
+group by product_category_name_english
+order by amount desc
+
+-- name: lucky_categories_without_same_day
+with first_order as(select customer_unique_id, customer_id, order_purchase_timestamp, date_trunc('month',order_purchase_timestamp)::date as cohort from (
+select customer_unique_id, c.customer_id, order_purchase_timestamp, row_number() over(partition by customer_unique_id order by order_purchase_timestamp) as order_rank from orders o
+join customers c on c.customer_id=o.customer_id
+where order_status='delivered')
+where order_rank=1
+and order_purchase_timestamp + interval '30 days'<=date '2018-10-17'),
+reterned as(select fo.customer_unique_id, order_purchase_timestamp, fo.customer_id  from first_order fo
+where customer_unique_id in (select customer_unique_id from orders o
+join customers c on c.customer_id=o.customer_id
+where o.order_purchase_timestamp::date> fo.order_purchase_timestamp::date
 and o.order_purchase_timestamp<=fo.order_purchase_timestamp+interval '30 days'
+and o.order_purchase_timestamp + interval '30 days'<=date '2018-10-17'
 and order_status='delivered')),
 lucky_orders as (select re.customer_unique_id, product_category_name_english, o.order_purchase_timestamp from reterned re
 join orders o on o.customer_id=re.customer_id
