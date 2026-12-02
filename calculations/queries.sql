@@ -43,6 +43,7 @@ join customers c on c.customer_id =o.customer_id
 where customer_unique_id in (select customer_unique_id from customers
 group by customer_unique_id
 having count(customer_id)>1)
+and order_status='delivered'
 order by c.customer_unique_id, num)
 select cohort, round(avg(diff),2) as diff from (select a.customer_unique_id, a.cohort, b.order_purchase_timestamp-a.order_purchase_timestamp as diff from dated a
 join dated b on a.customer_unique_id =b.customer_unique_id and b.num=a.num+1
@@ -58,6 +59,7 @@ join customers c on c.customer_id =o.customer_id
 where customer_unique_id in (select customer_unique_id from customers
 group by customer_unique_id
 having count(customer_id)>1)
+and order_status='delivered'
 order by c.customer_unique_id, num)
 select cohort, round(avg(diff),2) as diff from (select a.customer_unique_id, a.cohort, b.order_purchase_timestamp-a.order_purchase_timestamp as diff from dated a
 join dated b on a.customer_unique_id =b.customer_unique_id and b.num=a.num+1
